@@ -11,7 +11,7 @@ namespace GripWall
     {
         internal static GripWall Instance;
 
-        public override string GetVersion() => "1.0.0.0";
+        public override string GetVersion() => "1.0.1.0";
 
         public override void Initialize(Dictionary<string, Dictionary<string, GameObject>> preloadedObjects)
         {
@@ -26,10 +26,10 @@ namespace GripWall
 
         private void OnRegainControl(On.HeroController.orig_RegainControl orig, HeroController self)
         {
-            Log("Regaining control");
+            //Log("Regaining control");
             orig(self);
 
-            Log($"Control regained. Affected by gravity: {AffectedByGravity()}");
+            //Log($"Control regained. Affected by gravity: {AffectedByGravity()}");
         }
 
         /// <summary>
@@ -57,7 +57,8 @@ namespace GripWall
                             !self.cState.superDashOnWall))
             {
                 //Log("Airborne");
-                if (!AffectedByGravity())
+                if (!AffectedByGravity() &&
+                    !self.cState.superDashing)
                 {
                     self.AffectedByGravity(true);
                 }
