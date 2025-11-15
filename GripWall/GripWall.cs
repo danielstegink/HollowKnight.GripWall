@@ -1,8 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System.Diagnostics;
 using HKMirror.Reflection.SingletonClasses;
 using Modding;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace GripWall
@@ -11,7 +10,7 @@ namespace GripWall
     {
         internal static GripWall Instance;
 
-        public override string GetVersion() => "1.0.1.0";
+        public override string GetVersion() => "1.0.1.1";
 
         public override void Initialize(Dictionary<string, Dictionary<string, GameObject>> preloadedObjects)
         {
@@ -24,13 +23,10 @@ namespace GripWall
             Log("Initialized");
         }
 
-        private void OnRegainControl(On.HeroController.orig_RegainControl orig, HeroController self)
-        {
-            //Log("Regaining control");
-            orig(self);
-
-            //Log($"Control regained. Affected by gravity: {AffectedByGravity()}");
-        }
+        /// <summary>
+        /// Timer for ensuring delay in antigravity
+        /// </summary>
+        private Stopwatch timer = Stopwatch.StartNew();
 
         /// <summary>
         /// Stops (or at least slows down) the player while clinging to a wall
@@ -43,10 +39,11 @@ namespace GripWall
 
             if (self.cState.wallSliding)
             {
-                //Log("Wall sliding");
-                if (AffectedByGravity())
+                if (AffectedByGravity() && 
+                    timer.ElapsedMilliseconds > 100)
                 {
                     self.AffectedByGravity(false);
+                    //Log($"Wall sliding. Gravity disabled.");
                 }
             }
             else if (self.cState.falling ||
@@ -56,21 +53,28 @@ namespace GripWall
                         (self.cState.touchingWall && // Want to resume gravity after a CDash, but not during
                             !self.cState.superDashOnWall))
             {
-                //Log("Airborne");
                 if (!AffectedByGravity() &&
                     !self.cState.superDashing)
                 {
                     self.AffectedByGravity(true);
+                    //Log($"Airborne. Gravity enabled.");
                 }
             }
-            else if (self.cState.isPaused)
-            {
-                //Log($"Paused. Affected by gravity: {AffectedByGravity()}");
-            }
-            else
-            {
-                //Log(JsonConvert.SerializeObject(self.cState));
-            }
+        }
+
+        /// <summary>
+        /// There is a potential bug with CDash where we try to CDash, can't because we're too high on the wall.
+        /// Then we're kinda stuck there cuz charging CDash kills all gravity. 
+        /// So when we regain control, we will trigger a timer preventing gravity from being disabled right away.
+        /// </summary>
+        /// <param name="orig"></param>
+        /// <param name="self"></param>
+        private void OnRegainControl(On.HeroController.orig_RegainControl orig, HeroController self)
+        {
+            orig(self);
+            timer = Stopwatch.StartNew();
+
+            //Log($"Control regained. Affected by gravity: {AffectedByGravity()}");
         }
 
         /// <summary>
